@@ -1,0 +1,14 @@
+{
+  "weather_label": "unknown",
+  "weather_source": "manual",
+  "bridge_present": "unknown",
+  "scene_type": "unknown",
+  "site": "siteA",
+  "distance_m": null,
+  "view_angle": "front",
+  "antenna_note": "",
+  "collection_goal": "weather",
+  "session_quality": "usable",
+  "negative_scene_note": "",
+  "operator_note": ""
+}

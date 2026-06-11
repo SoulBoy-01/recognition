@@ -1,0 +1,8 @@
+weather:
+  enabled: true
+  min_confidence: 0.35
+  heavy_rain_cfar_density: 0.015
+  heavy_rain_entropy: 0.72
+  light_rain_cfar_density: 0.004
+  fog_dynamic_range_db: 16.0
+  snow_entropy: 0.62

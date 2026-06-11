@@ -1,0 +1,23 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# 大型数据文件（不适合放 git）
+datasets/
+
+# 训练好的模型文件
+models/
+
+# 生成的报告
+reports/
+
+# 敏感配置
+.env
+*.key
+
+# 系统文件
+.DS_Store
+Thumbs.db

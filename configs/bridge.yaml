@@ -1,0 +1,6 @@
+bridge:
+  enabled: true
+  min_confidence: 0.35
+  static_energy_threshold: 0.35
+  cfar_cluster_threshold: 1
+  strong_scatterer_db: 12.0

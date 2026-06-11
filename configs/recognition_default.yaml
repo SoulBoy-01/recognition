@@ -1,0 +1,48 @@
+receiver:
+  mode: mono
+  bind_ip: "0.0.0.0"
+  sensing_port: 8888
+  control_host: "127.0.0.1"
+  control_port: 9999
+  socket_timeout_s: 0.5
+  params_request_interval_s: 1.0
+  request_runtime_params: true
+
+features:
+  history_frames: 32
+  low_doppler_half_width: 2
+  high_power_percentile: 95
+
+weather:
+  enabled: true
+  model_type: heuristic
+  artifact: ""
+  min_confidence: 0.35
+  heavy_rain_cfar_density: 0.015
+  heavy_rain_entropy: 0.72
+  light_rain_cfar_density: 0.004
+  fog_dynamic_range_db: 16.0
+  snow_entropy: 0.62
+
+bridge:
+  enabled: true
+  model_type: heuristic
+  artifact: ""
+  min_confidence: 0.35
+  static_energy_threshold: 0.35
+  cfar_cluster_threshold: 1
+  strong_scatterer_db: 12.0
+
+fusion:
+  enabled: true
+  window_frames: 8
+
+outputs:
+  console: true
+  json_latest: "reports/recognition_latest.json"
+  jsonl: ""
+
+recorder:
+  enabled: false
+  output_dir: "datasets/weather_bridge/sessions/manual_session"
+  save_every_n_frames: 1
