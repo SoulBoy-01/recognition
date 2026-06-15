@@ -16,10 +16,10 @@ from tools.compare_baseline_model import compare_task  # noqa: E402
 
 
 class BridgeEstimator:
-    classes_ = np.asarray(["bridge_absent", "bridge_present"])
+    classes_ = np.asarray(["deformation_anomaly", "normal"])
 
     def predict(self, x: np.ndarray) -> np.ndarray:
-        return np.asarray(["bridge_present" if row[0] >= 0.5 else "bridge_absent" for row in x])
+        return np.asarray(["deformation_anomaly" if row[0] >= 0.5 else "normal" for row in x])
 
     def predict_proba(self, x: np.ndarray) -> np.ndarray:
         return np.asarray([
@@ -37,9 +37,9 @@ class CompareBaselineModelTest(unittest.TestCase):
             report_path = root / "compare.md"
             features_path.write_text(
                 "\n".join([
-                    "frame_id,bridge_present,low_doppler_energy_fraction,target_cluster_count,dynamic_range_db,high_power_density",
-                    "1,true,0.8,2,30,0.1",
-                    "2,false,0.1,0,5,0",
+                    "frame_id,bridge_deformation_label,phase_delta_mean_abs_rad,range_profile_change,micro_doppler_energy,mean_power_db_rolling_std,low_doppler_energy_rolling_std",
+                    "1,deformation_anomaly,0.8,0.4,0.2,1.2,0.08",
+                    "2,normal,0.01,0.01,0.0,0.01,0.0",
                 ]),
                 encoding="utf-8",
             )
@@ -47,8 +47,8 @@ class CompareBaselineModelTest(unittest.TestCase):
                 {
                     "task": "bridge",
                     "model": "random_forest",
-                    "feature_names": ["low_doppler_energy_fraction"],
-                    "labels": ["bridge_absent", "bridge_present"],
+                    "feature_names": ["phase_delta_mean_abs_rad"],
+                    "labels": ["deformation_anomaly", "normal"],
                     "estimator": BridgeEstimator(),
                 },
                 model_path,

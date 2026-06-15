@@ -1,9 +1,9 @@
-# ISAC 天气/桥梁识别传统模型推理接入说明
+# ISAC 天气/桥梁形变传统模型推理接入说明
 
 ## 1. 本次接入解决什么问题
 
 识别分支原来只有启发式 baseline：`WeatherRecognizer` 和 `BridgeRecognizer`
-根据人工阈值直接输出天气或桥梁样静态结构判断。这种方式适合早期跑通流程，
+根据人工阈值直接输出天气或桥梁形变/振动异常判断。这种方式适合早期跑通流程，
 但后续真实数据回来后，需要能把训练好的模型接入实时识别服务。
 
 本次新增的模型推理层解决的是：
@@ -33,7 +33,7 @@ estimator     scikit-learn 模型对象
 ```
 
 推理时会严格按照 `feature_names` 的顺序组装特征向量。若某个特征缺失，
-当前实现会用 `0.0` 填充，并在输出 `details.missing_features` 中记录。
+当前实现会用 `0.0` 填充，并在输出 `details.feature_names` 中记录模型使用的特征顺序。
 
 ## 3. 输出字段变化
 
@@ -54,22 +54,24 @@ estimator     scikit-learn 模型对象
 ```json
 {
   "task": "bridge",
-  "label": "bridge_like_static_structure",
+  "label": "deformation_anomaly",
   "confidence": 0.91,
   "model_type": "classical:random_forest",
   "details": {
-    "raw_model_label": "bridge_present",
-    "feature_names": ["low_doppler_energy_fraction", "target_cluster_count"],
-    "missing_features": [],
-    "artifact_path": "models\\artifacts\\bridge_rf.joblib"
+    "raw_model_label": "deformation_anomaly",
+    "feature_names": ["phase_delta_mean_abs_rad", "range_profile_change"]
   }
 }
 ```
 
-桥梁模型的训练标签会映射为服务层业务标签：
+桥梁模型的训练标签应直接使用形变业务标签：
 
-- `bridge_present` -> `bridge_like_static_structure`
-- `bridge_absent` -> `no_bridge_evidence`
+- `normal`
+- `possible_deformation`
+- `deformation_anomaly`
+
+旧的 `bridge_present` / `bridge_absent` 只代表场景存在性，不代表结构是否形变；
+在当前桥梁分支中不会被自动映射成形变标签。
 
 天气模型标签暂时保持模型原始输出，例如 `clear`、
 `precipitation_or_clutter`、`fog` 等。
@@ -173,7 +175,7 @@ future deep / temporal model
 当前模型推理层已经具备工程替换能力，但不要把合成数据模型的结果写成真实效果：
 
 - 合成数据只用于验证代码链路。
-- 合成数据训练出的模型不代表真实天气或桥梁识别准确率。
+- 合成数据训练出的模型不代表真实天气或桥梁形变识别准确率。
 - 真正可汇报的准确率必须来自真实采集、人工标注、独立测试集和跨场景评估。
 - 当前传统模型只使用统计特征，还不是 RD 图像级深度模型。
 

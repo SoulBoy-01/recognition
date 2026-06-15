@@ -23,6 +23,14 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--weather-label", default="unknown")
     parser.add_argument("--weather-source", default="manual")
     parser.add_argument("--bridge-present", choices=["unknown", "true", "false"], default="unknown")
+    parser.add_argument(
+        "--bridge-deformation-label",
+        choices=["unknown", "normal", "possible_deformation", "deformation_anomaly"],
+        default="unknown",
+    )
+    parser.add_argument("--deformation-reference", default="unknown")
+    parser.add_argument("--displacement-mm", type=float, default=None)
+    parser.add_argument("--vibration-label", choices=["unknown", "stable", "abnormal"], default="unknown")
     parser.add_argument("--scene-type", default="unknown")
     parser.add_argument("--site", default="")
     parser.add_argument("--distance-m", type=float, default=None)
@@ -52,6 +60,10 @@ def main() -> int:
         "weather_label": args.weather_label,
         "weather_source": args.weather_source,
         "bridge_present": args.bridge_present,
+        "bridge_deformation_label": args.bridge_deformation_label,
+        "deformation_reference": args.deformation_reference,
+        "displacement_mm": args.displacement_mm,
+        "vibration_label": args.vibration_label,
         "scene_type": args.scene_type,
         "site": args.site,
         "distance_m": args.distance_m,

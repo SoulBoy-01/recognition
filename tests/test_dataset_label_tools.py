@@ -20,31 +20,34 @@ class DatasetLabelToolsTest(unittest.TestCase):
     def test_summarizes_session_frame_and_label_counts(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             dataset_dir = Path(temp_dir) / "dataset"
-            make_session(dataset_dir, "weather_clear_001", "clear", "false", "open_area", 2)
-            make_session(dataset_dir, "weather_rain_001", "heavy_rain", "false", "road", 3)
-            make_session(dataset_dir, "bridge_present_001", "clear", "true", "bridge", 4)
-            make_session(dataset_dir, "unknown_001", "unknown", "unknown", "unknown", 1)
+            make_session(dataset_dir, "weather_clear_001", "clear", "false", "unknown", "open_area", 2)
+            make_session(dataset_dir, "weather_rain_001", "heavy_rain", "false", "unknown", "road", 3)
+            make_session(dataset_dir, "bridge_normal_001", "clear", "true", "normal", "bridge", 4)
+            make_session(dataset_dir, "bridge_anomaly_001", "clear", "true", "deformation_anomaly", "bridge", 5)
+            make_session(dataset_dir, "unknown_001", "unknown", "unknown", "unknown", "unknown", 1)
             report_path = Path(temp_dir) / "summary.md"
 
             summary = summarize_dataset_labels(dataset_dir)
             write_markdown_report(report_path, summary)
             report_text = report_path.read_text(encoding="utf-8")
 
-        self.assertEqual(summary.session_count, 4)
-        self.assertEqual(summary.frame_count, 10)
-        self.assertEqual(summary.weather_labels["clear"].sessions, 2)
+        self.assertEqual(summary.session_count, 5)
+        self.assertEqual(summary.frame_count, 15)
+        self.assertEqual(summary.weather_labels["clear"].sessions, 3)
         self.assertEqual(summary.weather_labels["heavy_rain"].frames, 3)
-        self.assertEqual(summary.bridge_present["true"].sessions, 1)
-        self.assertEqual(summary.scene_types["bridge"].frames, 4)
+        self.assertEqual(summary.bridge_present["true"].sessions, 2)
+        self.assertEqual(summary.bridge_deformation_labels["normal"].sessions, 1)
+        self.assertEqual(summary.bridge_deformation_labels["deformation_anomaly"].frames, 5)
+        self.assertEqual(summary.scene_types["bridge"].frames, 9)
         self.assertIn("数据集标签统计报告", report_text)
         self.assertIn("weather_clear_001", report_text)
 
     def test_checks_bridge_balance_and_reports_weather_gap(self) -> None:
         with tempfile.TemporaryDirectory() as temp_dir:
             dataset_dir = Path(temp_dir) / "dataset"
-            make_session(dataset_dir, "bridge_present_001", "clear", "true", "bridge", 4)
-            make_session(dataset_dir, "bridge_absent_001", "clear", "false", "road", 4)
-            make_session(dataset_dir, "unknown_001", "unknown", "unknown", "unknown", 1)
+            make_session(dataset_dir, "bridge_normal_001", "clear", "true", "normal", "bridge", 4)
+            make_session(dataset_dir, "bridge_anomaly_001", "clear", "true", "deformation_anomaly", "bridge", 4)
+            make_session(dataset_dir, "unknown_001", "unknown", "unknown", "unknown", "unknown", 1)
 
             bridge_result = check_label_balance(
                 dataset_dir,
@@ -71,6 +74,7 @@ def make_session(
     session_name: str,
     weather_label: str,
     bridge_present: str,
+    bridge_deformation_label: str,
     scene_type: str,
     frame_count: int,
 ) -> None:
@@ -81,6 +85,10 @@ def make_session(
         "weather_label": weather_label,
         "weather_source": "synthetic",
         "bridge_present": bridge_present,
+        "bridge_deformation_label": bridge_deformation_label,
+        "deformation_reference": "baseline" if bridge_deformation_label == "normal" else "changed",
+        "displacement_mm": 0.0 if bridge_deformation_label == "normal" else 12.0,
+        "vibration_label": "stable" if bridge_deformation_label == "normal" else "abnormal",
         "scene_type": scene_type,
         "site": "unit_test",
     }

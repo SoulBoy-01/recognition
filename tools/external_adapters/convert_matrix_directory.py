@@ -33,6 +33,14 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--weather-label", default="unknown")
     parser.add_argument("--weather-source", default="external")
     parser.add_argument("--bridge-present", choices=["unknown", "true", "false"], default="unknown")
+    parser.add_argument(
+        "--bridge-deformation-label",
+        choices=["unknown", "normal", "possible_deformation", "deformation_anomaly"],
+        default="unknown",
+    )
+    parser.add_argument("--deformation-reference", default="unknown")
+    parser.add_argument("--displacement-mm", type=float, default=None)
+    parser.add_argument("--vibration-label", choices=["unknown", "stable", "abnormal"], default="unknown")
     parser.add_argument("--scene-type", default="unknown")
     parser.add_argument("--site", default="external")
     parser.add_argument("--source-url", default="")
@@ -63,6 +71,10 @@ def convert_matrix_directory(
     weather_label: str = "unknown",
     weather_source: str = "external",
     bridge_present: str = "unknown",
+    bridge_deformation_label: str = "unknown",
+    deformation_reference: str = "unknown",
+    displacement_mm: float | None = None,
+    vibration_label: str = "unknown",
     scene_type: str = "unknown",
     site: str = "external",
     source_url: str = "",
@@ -92,6 +104,10 @@ def convert_matrix_directory(
             "weather_label": weather_label,
             "weather_source": weather_source,
             "bridge_present": bridge_present,
+            "bridge_deformation_label": bridge_deformation_label,
+            "deformation_reference": deformation_reference,
+            "displacement_mm": displacement_mm,
+            "vibration_label": vibration_label,
             "scene_type": scene_type,
             "site": site,
             "distance_m": None,
@@ -164,6 +180,10 @@ def main() -> int:
         weather_label=args.weather_label,
         weather_source=args.weather_source,
         bridge_present=args.bridge_present,
+        bridge_deformation_label=args.bridge_deformation_label,
+        deformation_reference=args.deformation_reference,
+        displacement_mm=args.displacement_mm,
+        vibration_label=args.vibration_label,
         scene_type=args.scene_type,
         site=args.site,
         source_url=args.source_url,

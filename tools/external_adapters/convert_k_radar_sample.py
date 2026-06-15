@@ -49,6 +49,14 @@ def parse_args() -> argparse.Namespace:
     )
     parser.add_argument("--weather-label", default="unknown")
     parser.add_argument("--bridge-present", choices=["unknown", "true", "false"], default="unknown")
+    parser.add_argument(
+        "--bridge-deformation-label",
+        choices=["unknown", "normal", "possible_deformation", "deformation_anomaly"],
+        default="unknown",
+    )
+    parser.add_argument("--deformation-reference", default="unknown")
+    parser.add_argument("--displacement-mm", type=float, default=None)
+    parser.add_argument("--vibration-label", choices=["unknown", "stable", "abnormal"], default="unknown")
     parser.add_argument("--scene-type", default="road")
     parser.add_argument("--site", default="external_k_radar")
     parser.add_argument("--matrix-key", default="matrix")
@@ -112,6 +120,10 @@ def convert_k_radar_sample(
     view: str = "range_doppler",
     weather_label: str = "unknown",
     bridge_present: str = "unknown",
+    bridge_deformation_label: str = "unknown",
+    deformation_reference: str = "unknown",
+    displacement_mm: float | None = None,
+    vibration_label: str = "unknown",
     scene_type: str = "road",
     site: str = "external_k_radar",
     matrix_key: str = "matrix",
@@ -130,6 +142,10 @@ def convert_k_radar_sample(
         weather_label=weather_label,
         weather_source="external",
         bridge_present=bridge_present,
+        bridge_deformation_label=bridge_deformation_label,
+        deformation_reference=deformation_reference,
+        displacement_mm=displacement_mm,
+        vibration_label=vibration_label,
         scene_type=scene_type,
         site=site,
         source_url=K_RADAR_SOURCE_URL,
@@ -176,6 +192,10 @@ def main() -> int:
         view=args.view,
         weather_label=args.weather_label,
         bridge_present=args.bridge_present,
+        bridge_deformation_label=args.bridge_deformation_label,
+        deformation_reference=args.deformation_reference,
+        displacement_mm=args.displacement_mm,
+        vibration_label=args.vibration_label,
         scene_type=args.scene_type,
         site=args.site,
         matrix_key=args.matrix_key,

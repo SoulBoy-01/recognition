@@ -12,20 +12,20 @@ RECOGNITION_ROOT = Path(__file__).resolve().parents[1]
 if str(RECOGNITION_ROOT) not in sys.path:
     sys.path.insert(0, str(RECOGNITION_ROOT))
 
-from openisac_recognition.models.classical import ClassicalModelRecognizer  # noqa: E402
+from openisac_recognition.models.classical import ClassicalModelRecognizer, normalize_model_label  # noqa: E402
 from openisac_recognition.types import RecognitionFrame, to_jsonable  # noqa: E402
 
 
 class FakeEstimator:
-    classes_ = np.asarray(["bridge_absent", "bridge_present"])
+    classes_ = np.asarray(["deformation_anomaly", "normal"])
 
     def predict(self, x: np.ndarray) -> np.ndarray:
-        return np.asarray(["bridge_present" if x[0, 0] >= 0.5 else "bridge_absent"])
+        return np.asarray(["deformation_anomaly" if x[0, 0] >= 0.5 else "normal"])
 
     def predict_proba(self, x: np.ndarray) -> np.ndarray:
         if x[0, 0] >= 0.5:
-            return np.asarray([[0.1, 0.9]])
-        return np.asarray([[0.8, 0.2]])
+            return np.asarray([[0.9, 0.1]])
+        return np.asarray([[0.2, 0.8]])
 
 
 class ClassicalModelRecognizerTest(unittest.TestCase):
@@ -37,8 +37,8 @@ class ClassicalModelRecognizerTest(unittest.TestCase):
         artifact = {
             "task": "bridge",
             "model": "random_forest",
-            "feature_names": ["low_doppler_energy_fraction", "cfar_density"],
-            "labels": ["bridge_absent", "bridge_present"],
+            "feature_names": ["phase_delta_mean_abs_rad", "cfar_density"],
+            "labels": ["deformation_anomaly", "normal"],
             "estimator": FakeEstimator(),
         }
 
@@ -51,26 +51,30 @@ class ClassicalModelRecognizerTest(unittest.TestCase):
                 frame,
                 {
                     "cfar_density": 0.0,
-                    "low_doppler_energy_fraction": 0.7,
+                    "phase_delta_mean_abs_rad": 0.7,
                 },
             )
 
         self.assertEqual(prediction.task, "bridge")
-        self.assertEqual(prediction.label, "bridge_like_static_structure")
+        self.assertEqual(prediction.label, "deformation_anomaly")
         self.assertEqual(prediction.model_type, "classical:random_forest")
         self.assertAlmostEqual(prediction.confidence, 0.9)
         self.assertEqual(
             prediction.details["raw_model_label"],
-            "bridge_present",
+            "deformation_anomaly",
         )
         self.assertEqual(
             prediction.details["feature_names"],
-            ["low_doppler_energy_fraction", "cfar_density"],
+            ["phase_delta_mean_abs_rad", "cfar_density"],
         )
         self.assertEqual(
             to_jsonable(prediction)["model_type"],
             "classical:random_forest",
         )
+
+    def test_legacy_bridge_presence_labels_do_not_become_deformation_labels(self) -> None:
+        self.assertEqual(normalize_model_label("bridge", "bridge_present"), "unknown")
+        self.assertEqual(normalize_model_label("bridge", "bridge_absent"), "unknown")
 
 
 if __name__ == "__main__":

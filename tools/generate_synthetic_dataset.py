@@ -25,6 +25,7 @@ SESSION_SPECS = [
         "name": "weather_clear_synthetic_001",
         "weather_label": "clear",
         "bridge_present": "false",
+        "bridge_deformation_label": "unknown",
         "scene_type": "open_area",
         "kind": "clear",
     },
@@ -32,29 +33,32 @@ SESSION_SPECS = [
         "name": "weather_precipitation_synthetic_001",
         "weather_label": "precipitation_or_clutter",
         "bridge_present": "false",
+        "bridge_deformation_label": "unknown",
         "scene_type": "road",
         "kind": "precipitation",
     },
     {
-        "name": "bridge_present_synthetic_001",
+        "name": "bridge_normal_synthetic_001",
         "weather_label": "clear",
         "bridge_present": "true",
+        "bridge_deformation_label": "normal",
         "scene_type": "bridge",
-        "kind": "bridge",
+        "kind": "bridge_normal",
     },
     {
-        "name": "bridge_absent_static_synthetic_001",
+        "name": "bridge_deformation_synthetic_001",
         "weather_label": "clear",
-        "bridge_present": "false",
-        "scene_type": "building",
-        "kind": "static_negative",
+        "bridge_present": "true",
+        "bridge_deformation_label": "deformation_anomaly",
+        "scene_type": "bridge",
+        "kind": "bridge_deformation",
     },
 ]
 
 
 def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="Generate a small synthetic weather/bridge recognition dataset."
+        description="Generate a small synthetic weather and bridge-deformation dataset."
     )
     parser.add_argument("--output-dir", type=Path, default=Path("datasets/weather_bridge"))
     parser.add_argument("--frames-per-session", type=int, default=64)
@@ -85,24 +89,24 @@ def make_matrix(kind: str, rng: np.random.Generator, rows: int, cols: int, index
             r = int(rng.integers(0, rows))
             c = int(rng.integers(0, cols))
             matrix[r, c] += rng.uniform(0.4, 1.0) + 0.05j
-    elif kind == "bridge":
+    elif kind in {"bridge_normal", "bridge_deformation"}:
         for offset, strength in [(-2, 2.4), (0, 3.0), (2, 2.1)]:
             r = min(rows - 1, max(0, center_doppler + offset))
             start = max(0, cols // 3 - 2)
             end = min(cols, cols // 3 + 10)
             matrix[r, start:end] += strength + 0.1j
         matrix[center_doppler, cols // 2] += 4.0 + 0.2j
-    elif kind == "static_negative":
-        matrix[center_doppler, cols // 5] += 3.2 + 0.1j
-        if index % 3 == 0:
-            matrix[center_doppler + 1, cols // 2] += 1.2 + 0.1j
+        if kind == "bridge_deformation":
+            phase = 0.25 * index
+            matrix[center_doppler, cols // 3: cols // 3 + 10] *= np.exp(1j * phase)
+            matrix[min(rows - 1, center_doppler + 1), cols // 2] += (1.0 + 0.1j) * np.sin(index / 2.0)
     else:
         raise ValueError(f"Unknown synthetic kind: {kind}")
     return matrix.astype(np.complex64)
 
 
 def make_metadata(kind: str, rows: int, cols: int) -> dict:
-    if kind == "bridge":
+    if kind in {"bridge_normal", "bridge_deformation"}:
         clusters = [
             {
                 "peak_range_idx": cols // 3,
@@ -117,15 +121,6 @@ def make_metadata(kind: str, rows: int, cols: int) -> dict:
                 "cluster_size": 3,
             },
         ]
-    elif kind == "static_negative":
-        clusters = [
-            {
-                "peak_range_idx": cols // 5,
-                "peak_doppler_idx": rows // 2,
-                "peak_strength_db": 16.0,
-                "cluster_size": 2,
-            }
-        ]
     else:
         clusters = []
     points = [
@@ -138,15 +133,33 @@ def make_metadata(kind: str, rows: int, cols: int) -> dict:
         "cfar_shown_hits": len(points),
         "cfar_stats": {},
         "target_clusters": clusters,
-        "md_spectrum": None,
+        "md_spectrum": np.asarray([0.1, 0.3, 0.2], dtype=np.float32) if kind == "bridge_deformation" else None,
     }
 
 
 def write_labels(session_dir: Path, spec: dict) -> None:
+    bridge_label = spec["bridge_deformation_label"]
+    if bridge_label == "normal":
+        deformation_reference = "baseline"
+        displacement_mm: float | None = 0.0
+        vibration_label = "stable"
+    elif bridge_label == "deformation_anomaly":
+        deformation_reference = "synthetic_changed"
+        displacement_mm = None
+        vibration_label = "abnormal"
+    else:
+        deformation_reference = "unknown"
+        displacement_mm = None
+        vibration_label = "unknown"
+
     labels = {
         "weather_label": spec["weather_label"],
         "weather_source": "synthetic",
         "bridge_present": spec["bridge_present"],
+        "bridge_deformation_label": bridge_label,
+        "deformation_reference": deformation_reference,
+        "displacement_mm": displacement_mm,
+        "vibration_label": vibration_label,
         "scene_type": spec["scene_type"],
         "site": "synthetic",
         "distance_m": None,

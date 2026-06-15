@@ -8,7 +8,7 @@ format used by the OpenISAC viewers, extracts frame-level features, and runs
 baseline recognizers for:
 
 - weather state recognition
-- bridge scene / static-structure recognition
+- bridge deformation / vibration anomaly sensing
 
 ## OpenISAC Root
 
@@ -52,14 +52,15 @@ python tools\run_recognition_service.py `
 
 The default implementation is intentionally conservative: it uses deterministic
 features and simple heuristics so it can run without training data. Once real
-weather and bridge datasets are recorded, the same feature interface can be
-backed by trained classical or deep models.
+weather and bridge-deformation datasets are recorded, the same feature
+interface can be backed by trained classical or deep models.
 
 ## Classical Model Inference
 
-默认实时服务使用启发式 baseline，输出中的 `model_type` 为
-`heuristic_baseline`。当你已经训练出 `.joblib` 模型后，可以在不改源码的
-情况下切换到传统机器学习模型。
+默认实时服务使用启发式 baseline。天气输出中的 `model_type` 为
+`heuristic_baseline`，桥梁形变输出中的 `model_type` 为
+`heuristic_deformation_baseline`。当你已经训练出 `.joblib` 模型后，可以在
+不改源码的情况下切换到传统机器学习模型。
 
 离线预测 `features.csv`：
 
@@ -144,11 +145,14 @@ python tools\run_recognition_service.py `
 cd D:\isac\recognition
 $env:OPENISAC_ROOT='D:\isac\OpenISAC'
 python tools\record_sensing_dataset.py `
-  --output-dir datasets\weather_bridge\sessions\weather_clear_siteA_001 `
+  --output-dir datasets\weather_bridge\sessions\bridge_normal_siteA_001 `
   --weather-label clear `
   --weather-source manual `
-  --bridge-present false `
-  --scene-type road `
+  --bridge-present true `
+  --bridge-deformation-label normal `
+  --deformation-reference baseline `
+  --vibration-label stable `
+  --scene-type bridge `
   --site siteA `
   --max-frames 256
 ```
@@ -256,7 +260,7 @@ python tools\external_adapters\convert_k_radar_sample.py `
 ## Offline Synthetic Pipeline
 
 Synthetic data is only for validating the engineering pipeline. Do not report
-synthetic accuracy as real weather or bridge recognition performance.
+synthetic accuracy as real weather or bridge-deformation performance.
 
 ```powershell
 cd D:\isac\recognition

@@ -1,11 +1,11 @@
-# ISAC 天气/桥梁识别真实数据采集操作手册
+# ISAC 天气/桥梁形变真实数据采集操作手册
 
 ## 1. 目标
 
 本手册用于设备回来后采集真实 ISAC sensing 数据，服务两个任务：
 
 - 天气识别：`clear / precipitation_or_clutter` 起步，后续扩展到小雨、大雨、雾、雨夹雪等。
-- 桥梁样静态结构识别：`bridge_present=true / false` 起步，重点控制负样本误报。
+- 桥梁形变/振动异常感知：`normal / deformation_anomaly` 起步，后续扩展到 `possible_deformation` 中间告警类。
 
 当前识别分支不依赖 Agent，也不依赖 LLM。采集目标是形成可训练、可评估、可复现的数据集。
 
@@ -50,21 +50,20 @@ weather_precipitation_siteA_20260609_001
 weather_fog_siteA_20260609_001
 ```
 
-桥梁 session 命名：
+桥梁形变 session 命名：
 
 ```text
-bridge_present_siteA_front_20260609_001
-bridge_absent_road_siteA_20260609_001
-bridge_absent_building_siteB_20260609_001
-bridge_absent_guardrail_siteC_20260609_001
+bridge_normal_siteA_front_20260609_001
+bridge_anomaly_siteA_front_20260609_001
+bridge_possible_deformation_siteA_front_20260609_001
 ```
 
 命名原则：
 
 - 一个 session 尽量只对应一个主要天气状态。
-- 一个 session 尽量只对应一个主要桥梁/非桥梁场景。
+- 一个 session 尽量只对应一种主要桥梁结构状态。
 - `siteA/siteB` 必须稳定复用，不能今天叫 `siteA` 明天叫 `road1`。
-- 桥梁负样本要单独命名，便于后续分析误报。
+- 桥梁形变任务必须区分基线稳定样本和异常/变化样本，便于后续分析误报和漏报。
 
 ## 4. labels.json 必填字段
 
@@ -74,12 +73,16 @@ bridge_absent_guardrail_siteC_20260609_001
 {
   "weather_label": "clear",
   "weather_source": "manual",
-  "bridge_present": "false",
-  "scene_type": "road",
+  "bridge_present": "true",
+  "bridge_deformation_label": "normal",
+  "deformation_reference": "baseline",
+  "displacement_mm": 0.0,
+  "vibration_label": "stable",
+  "scene_type": "bridge",
   "site": "siteA",
-  "distance_m": 30.0,
+  "distance_m": 50.0,
   "view_angle": "front",
-  "antenna_note": "fixed roadside observation",
+  "antenna_note": "fixed observation toward bridge span",
   "operator_note": ""
 }
 ```
@@ -88,13 +91,17 @@ bridge_absent_guardrail_siteC_20260609_001
 
 - `weather_label`: `unknown`, `clear`, `light_rain`, `heavy_rain`, `fog`, `snow_or_sleet`, `precipitation_or_clutter`
 - `weather_source`: `manual`, `weather_api`, `weather_station`, `video_note`, `synthetic`, `external`
-- `bridge_present`: `unknown`, `true`, `false`
+- `bridge_present`: `unknown`, `true`, `false`。该字段只说明观测场景是否含桥梁，不作为当前桥梁分支的训练主标签。
+- `bridge_deformation_label`: `unknown`, `normal`, `possible_deformation`, `deformation_anomaly`
+- `deformation_reference`: `baseline`, `visual_note`, `sensor_reference`, `synthetic_changed`, `unknown`
+- `displacement_mm`: 有可靠外部标定时填写数值；没有可靠标定时保持 `null`
+- `vibration_label`: `unknown`, `stable`, `abnormal`
 - `scene_type`: `bridge`, `road`, `building`, `guardrail`, `parked_vehicle`, `open_area`, `unknown`
 
 第一阶段建议：
 
 - 天气先用 `clear` 和 `precipitation_or_clutter`。
-- 桥梁先用 `bridge_present=true/false`。
+- 桥梁形变先用 `normal/deformation_anomaly`。不确定时写 `unknown`，不要强行标成异常。
 - 不确定就写 `unknown`，不要强行标注。
 
 ## 5. 天气数据采集
@@ -144,16 +151,20 @@ python tools\record_sensing_dataset.py `
 - 天气变化明显时不要混在同一个 session 里。
 - 尽量记录人工观察、天气 API 或现场气象站来源。
 
-## 6. 桥梁数据采集
+## 6. 桥梁形变数据采集
 
-桥梁正样本：
+桥梁基线稳定样本：
 
 ```powershell
 python tools\record_sensing_dataset.py `
-  --output-dir datasets\weather_bridge_real\sessions\bridge_present_siteA_front_20260609_001 `
+  --output-dir datasets\weather_bridge_real\sessions\bridge_normal_siteA_front_20260609_001 `
   --weather-label clear `
   --weather-source manual `
   --bridge-present true `
+  --bridge-deformation-label normal `
+  --deformation-reference baseline `
+  --displacement-mm 0 `
+  --vibration-label stable `
   --scene-type bridge `
   --site siteA `
   --distance-m 50 `
@@ -163,28 +174,31 @@ python tools\record_sensing_dataset.py `
   --max-frames 512
 ```
 
-桥梁负样本：
+桥梁异常/变化样本：
 
 ```powershell
 python tools\record_sensing_dataset.py `
-  --output-dir datasets\weather_bridge_real\sessions\bridge_absent_building_siteB_20260609_001 `
+  --output-dir datasets\weather_bridge_real\sessions\bridge_anomaly_siteA_front_20260609_001 `
   --weather-label clear `
   --weather-source manual `
-  --bridge-present false `
-  --scene-type building `
-  --site siteB `
-  --distance-m 40 `
-  --view-angle oblique `
-  --operator-note "static building facade, no bridge in scene" `
+  --bridge-present true `
+  --bridge-deformation-label deformation_anomaly `
+  --deformation-reference visual_note `
+  --vibration-label abnormal `
+  --scene-type bridge `
+  --site siteA `
+  --distance-m 50 `
+  --view-angle front `
+  --operator-note "abnormal vibration or deformation reference must be explained here" `
   --max-frames 512
 ```
 
-桥梁采集建议：
+桥梁形变采集建议：
 
-- 正样本至少 5 个 session 起步。
-- 负样本至少 10 个 session 起步，且要覆盖道路、建筑、护栏、停放车辆、空旷区域。
-- 负样本很重要，因为桥梁识别最大风险是把普通强静态散射物误报成桥。
+- `normal` 样本至少 5 个 session 起步，用作同一站点、同一角度下的稳定基线。
+- `deformation_anomaly` 样本必须有来源说明，例如外部位移传感器、人工制造轻微结构变化、振动激励实验或仿真注入；没有来源时不要标成异常。
 - 同一桥梁建议采不同角度和距离，但要分别保存为不同 session。
+- 当前阶段不要声称毫米级位移测量能力，除非已经完成外部标定和误差验证。
 
 ## 7. 采集后立即校验
 
@@ -234,7 +248,7 @@ python tools\check_label_balance.py `
   --output reports\real_weather_label_balance.md
 ```
 
-检查桥梁任务正负样本是否够用：
+检查桥梁形变任务类别是否够用：
 
 ```powershell
 python tools\check_label_balance.py `
@@ -243,13 +257,13 @@ python tools\check_label_balance.py `
   --min-classes 2 `
   --min-sessions-per-class 3 `
   --min-frames-per-class 512 `
-  --output reports\real_bridge_label_balance.md
+  --output reports\real_bridge_deformation_label_balance.md
 ```
 
 如果检查失败，不要急着训练模型。优先补采缺少的类别，例如：
 
 - 天气只有 `clear`，缺少 `precipitation_or_clutter`。
-- 桥梁只有正样本，缺少 road/building/guardrail 等负样本。
+- 桥梁只有 `normal`，缺少 `deformation_anomaly` 或其他有效形变状态标签。
 - 某个类别只有一个 session，容易造成偶然性过强。
 
 ## 9. 采集后进入训练闭环
@@ -267,7 +281,7 @@ python tools\run_experiment_pipeline.py `
 python tools\run_experiment_pipeline.py `
   --dataset-dir datasets\weather_bridge_real `
   --task bridge `
-  --experiment-name local_bridge_rf_v1 `
+  --experiment-name local_bridge_deformation_rf_v1 `
   --model random_forest `
   --overwrite
 ```
@@ -294,8 +308,8 @@ python tools\train_classical_model.py `
   --features reports\real_features.csv `
   --task bridge `
   --model random_forest `
-  --output models\artifacts\bridge_rf_real.joblib `
-  --report reports\bridge_rf_real_train_report.md
+  --output models\artifacts\bridge_deformation_rf_real.joblib `
+  --report reports\bridge_deformation_rf_real_train_report.md
 ```
 
 对比 baseline 和模型：
@@ -310,8 +324,8 @@ python tools\compare_baseline_model.py `
 python tools\compare_baseline_model.py `
   --task bridge `
   --features reports\real_features.csv `
-  --model models\artifacts\bridge_rf_real.joblib `
-  --output reports\bridge_real_baseline_vs_rf.md
+  --model models\artifacts\bridge_deformation_rf_real.joblib `
+  --output reports\bridge_deformation_real_baseline_vs_rf.md
 ```
 
 ## 10. 最低可汇报数据量建议
@@ -319,12 +333,12 @@ python tools\compare_baseline_model.py `
 工程验收起步：
 
 - 天气：`clear` 与 `precipitation_or_clutter` 各 3 个 session。
-- 桥梁：正样本 3 个 session，负样本 5 个 session。
+- 桥梁形变：`normal` 3 个 session，`deformation_anomaly` 3 个 session。
 
 论文或项目申报起步：
 
 - 天气：每类至少 5 到 10 个 session。
-- 桥梁：正样本至少 10 个 session，负样本至少 20 个 session。
+- 桥梁形变：`normal` 至少 10 个 session，`deformation_anomaly` 至少 10 个 session，并尽量覆盖不同振动/形变来源。
 - 至少保留一个 site 或一天数据作为独立测试集，不参与训练。
 
 当前没有达到这些数量时，可以汇报“工程链路已打通”，但不要汇报真实性能结论。

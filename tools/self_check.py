@@ -92,7 +92,7 @@ def main() -> int:
     assert weather_pred.task == "weather"
     assert bridge_pred.task == "bridge"
     assert weather_pred.model_type == "heuristic_baseline"
-    assert bridge_pred.model_type == "heuristic_baseline"
+    assert bridge_pred.model_type == "heuristic_deformation_baseline"
 
     result = RecognitionResult(
         frame_id=frame.frame_id,
@@ -119,7 +119,7 @@ def main() -> int:
         assert loaded["predictions"]["weather"]["task"] == "weather"
         assert loaded["predictions"]["bridge"]["task"] == "bridge"
         assert loaded["predictions"]["weather"]["model_type"] == "heuristic_baseline"
-        assert loaded["predictions"]["bridge"]["model_type"] == "heuristic_baseline"
+        assert loaded["predictions"]["bridge"]["model_type"] == "heuristic_deformation_baseline"
         _ = json.dumps(to_jsonable(result), ensure_ascii=False)
     finally:
         shutil.rmtree(temp_dir, ignore_errors=True)

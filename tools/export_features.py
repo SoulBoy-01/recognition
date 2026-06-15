@@ -28,6 +28,10 @@ BASE_COLUMNS = [
     "weather_label",
     "weather_source",
     "bridge_present",
+    "bridge_deformation_label",
+    "deformation_reference",
+    "displacement_mm",
+    "vibration_label",
     "scene_type",
     "site",
 ]
@@ -48,8 +52,14 @@ FEATURE_COLUMNS = [
     "cfar_density",
     "target_cluster_count",
     "micro_doppler_energy",
+    "phase_coherence",
+    "phase_delta_mean_abs_rad",
+    "range_profile_change",
     "mean_power_db_rolling_std",
     "cfar_density_rolling_mean",
+    "low_doppler_energy_rolling_std",
+    "micro_doppler_energy_rolling_std",
+    "dynamic_range_db_rolling_std",
 ]
 
 
@@ -162,6 +172,10 @@ def export_session(session_dir: Path, extractor: FeatureExtractor) -> list[dict[
             "weather_label": labels.get("weather_label", "unknown"),
             "weather_source": labels.get("weather_source", ""),
             "bridge_present": labels.get("bridge_present", "unknown"),
+            "bridge_deformation_label": labels.get("bridge_deformation_label", "unknown"),
+            "deformation_reference": labels.get("deformation_reference", "unknown"),
+            "displacement_mm": labels.get("displacement_mm", ""),
+            "vibration_label": labels.get("vibration_label", "unknown"),
             "scene_type": labels.get("scene_type", ""),
             "site": labels.get("site", ""),
         }

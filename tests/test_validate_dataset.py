@@ -25,7 +25,8 @@ class ValidateDatasetTest(unittest.TestCase):
         self.assertTrue(result.ok)
         self.assertEqual(result.frame_count, 1)
         self.assertEqual(result.weather_label, "clear")
-        self.assertEqual(result.bridge_present, "false")
+        self.assertEqual(result.bridge_present, "true")
+        self.assertEqual(result.bridge_deformation_label, "normal")
         self.assertEqual(result.errors, [])
 
     def test_missing_frame_file_is_error(self) -> None:
@@ -45,8 +46,12 @@ def make_session(session_dir: Path) -> None:
     labels = {
         "weather_label": "clear",
         "weather_source": "manual",
-        "bridge_present": "false",
-        "scene_type": "road",
+        "bridge_present": "true",
+        "bridge_deformation_label": "normal",
+        "deformation_reference": "baseline",
+        "displacement_mm": 0.0,
+        "vibration_label": "stable",
+        "scene_type": "bridge",
         "site": "siteA",
         "distance_m": 30.0,
         "view_angle": "front",

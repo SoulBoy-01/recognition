@@ -1,4 +1,4 @@
-# ISAC 天气/桥梁识别数据集 Schema
+# ISAC 天气/桥梁形变数据集 Schema
 
 ## 1. 目录结构
 
@@ -13,7 +13,7 @@ datasets/weather_bridge/
       manifest.jsonl
       frames/
         frame_0000000123_ch0.npz
-    bridge_present_siteA_angle01_20260609_001/
+    bridge_normal_siteA_angle01_20260609_001/
       labels.json
       config_snapshot.yaml
       manifest.jsonl
@@ -21,7 +21,7 @@ datasets/weather_bridge/
         frame_0000000456_ch0.npz
 ```
 
-一个 session 表示一次连续采集。天气识别建议一个 session 只对应一种主要天气标签；桥梁识别建议一个 session 只对应一个主要场景标签。
+一个 session 表示一次连续采集。天气识别建议一个 session 只对应一种主要天气标签；桥梁形变任务建议一个 session 只对应一种主要结构状态标签，例如基线稳定、疑似形变或异常振动。
 
 ## 2. labels.json
 
@@ -33,12 +33,16 @@ datasets/weather_bridge/
 {
   "weather_label": "clear",
   "weather_source": "manual",
-  "bridge_present": "false",
-  "scene_type": "road",
+  "bridge_present": "true",
+  "bridge_deformation_label": "normal",
+  "deformation_reference": "baseline",
+  "displacement_mm": 0.0,
+  "vibration_label": "stable",
+  "scene_type": "bridge",
   "site": "siteA",
-  "distance_m": 30.0,
+  "distance_m": 50.0,
   "view_angle": "front",
-  "antenna_note": "fixed roadside observation",
+  "antenna_note": "fixed observation toward bridge span",
   "operator_note": ""
 }
 ```
@@ -47,7 +51,11 @@ datasets/weather_bridge/
 
 - `weather_label`：天气标签。建议取值为 `unknown`、`clear`、`light_rain`、`heavy_rain`、`fog`、`snow_or_sleet`、`precipitation_or_clutter`。
 - `weather_source`：天气标签来源。建议取值为 `manual`、`weather_api`、`weather_station`、`video_note`、`synthetic`、`external`。
-- `bridge_present`：桥梁是否存在。建议取值为 `unknown`、`true`、`false`。
+- `bridge_present`：观测场景中是否包含桥梁，只作为场景辅助字段保留。建议取值为 `unknown`、`true`、`false`。
+- `bridge_deformation_label`：桥梁形变/振动状态标签，是当前桥梁分支的训练与评估主标签。建议取值为 `unknown`、`normal`、`possible_deformation`、`deformation_anomaly`。
+- `deformation_reference`：形变参考来源，例如 `baseline`、`visual_note`、`sensor_reference`、`synthetic_changed`、`unknown`。
+- `displacement_mm`：若有外部位移传感器、人工标定或仿真真值，可填写毫米级参考值；没有可靠标定时必须为 `null`。
+- `vibration_label`：振动状态辅助标签。建议取值为 `unknown`、`stable`、`abnormal`。
 - `scene_type`：场景类型。建议取值为 `bridge`、`road`、`building`、`guardrail`、`parked_vehicle`、`open_area`、`unknown`。
 - `site`：采集地点编号。
 - `distance_m`：目标或主要结构距离估计，未知时可为空。
@@ -132,7 +140,12 @@ isac:
 - `mode`
 - `timestamp`
 - `weather_label`
+- `weather_source`
 - `bridge_present`
+- `bridge_deformation_label`
+- `deformation_reference`
+- `displacement_mm`
+- `vibration_label`
 - `scene_type`
 - `site`
 
@@ -153,8 +166,14 @@ isac:
 - `cfar_density`
 - `target_cluster_count`
 - `micro_doppler_energy`
+- `phase_coherence`
+- `phase_delta_mean_abs_rad`
+- `range_profile_change`
 - `mean_power_db_rolling_std`
 - `cfar_density_rolling_mean`
+- `low_doppler_energy_rolling_std`
+- `micro_doppler_energy_rolling_std`
+- `dynamic_range_db_rolling_std`
 
 ## 7. 第一阶段标签建议
 
@@ -164,10 +183,11 @@ isac:
 clear / precipitation_or_clutter
 ```
 
-桥梁任务优先做二分类：
+桥梁形变任务优先做二分类：
 
 ```text
-bridge_present: true / false
+normal / deformation_anomaly
 ```
 
-细粒度天气和桥梁结构类型应在真实数据量足够后再做。
+`possible_deformation` 适合作为后续真实数据足够后的中间告警类。`bridge_present`
+不再作为当前桥梁分支的训练目标，只用于说明采集场景是否确实对准桥梁。

@@ -27,6 +27,7 @@ class SessionLabelSummary:
     weather_label: str
     weather_source: str
     bridge_present: str
+    bridge_deformation_label: str
     scene_type: str
     site: str
 
@@ -38,6 +39,7 @@ class DatasetLabelSummary:
     frame_count: int = 0
     weather_labels: dict[str, CountItem] = field(default_factory=dict)
     bridge_present: dict[str, CountItem] = field(default_factory=dict)
+    bridge_deformation_labels: dict[str, CountItem] = field(default_factory=dict)
     scene_types: dict[str, CountItem] = field(default_factory=dict)
     sites: dict[str, CountItem] = field(default_factory=dict)
     sessions: list[SessionLabelSummary] = field(default_factory=list)
@@ -66,6 +68,7 @@ def summarize_dataset_labels(dataset_dir: str | Path) -> DatasetLabelSummary:
             weather_label=str(labels.get("weather_label", "unknown") or "unknown"),
             weather_source=str(labels.get("weather_source", "unknown") or "unknown"),
             bridge_present=str(labels.get("bridge_present", "unknown") or "unknown").lower(),
+            bridge_deformation_label=str(labels.get("bridge_deformation_label", "unknown") or "unknown"),
             scene_type=str(labels.get("scene_type", "unknown") or "unknown"),
             site=str(labels.get("site", "unknown") or "unknown"),
         )
@@ -74,6 +77,7 @@ def summarize_dataset_labels(dataset_dir: str | Path) -> DatasetLabelSummary:
         summary.frame_count += frame_count
         increment(summary.weather_labels, item.weather_label, frame_count)
         increment(summary.bridge_present, item.bridge_present, frame_count)
+        increment(summary.bridge_deformation_labels, item.bridge_deformation_label, frame_count)
         increment(summary.scene_types, item.scene_type, frame_count)
         increment(summary.sites, item.site, frame_count)
     return summary
@@ -104,9 +108,13 @@ def write_markdown_report(path: Path, summary: DatasetLabelSummary) -> None:
         "",
         count_table(summary.weather_labels),
         "",
-        "## 桥梁标签",
+        "## 桥梁存在字段",
         "",
         count_table(summary.bridge_present),
+        "",
+        "## 桥梁形变标签",
+        "",
+        count_table(summary.bridge_deformation_labels),
         "",
         "## 场景类型",
         "",
@@ -118,13 +126,13 @@ def write_markdown_report(path: Path, summary: DatasetLabelSummary) -> None:
         "",
         "## Session 明细",
         "",
-        "| session | frames | weather_label | weather_source | bridge_present | scene_type | site |",
-        "| --- | ---: | --- | --- | --- | --- | --- |",
+        "| session | frames | weather_label | weather_source | bridge_present | bridge_deformation_label | scene_type | site |",
+        "| --- | ---: | --- | --- | --- | --- | --- | --- |",
     ]
     for item in summary.sessions:
         lines.append(
             f"| {item.session} | {item.frame_count} | {item.weather_label} | "
-            f"{item.weather_source} | {item.bridge_present} | {item.scene_type} | {item.site} |"
+            f"{item.weather_source} | {item.bridge_present} | {item.bridge_deformation_label} | {item.scene_type} | {item.site} |"
         )
     path.write_text("\n".join(lines), encoding="utf-8")
 

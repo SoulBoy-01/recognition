@@ -339,7 +339,7 @@ def write_summary(
             "## 注意",
             "",
             "- 合成数据和外部公开数据只用于工程链路验证或方法预研。",
-            "- 真实天气/桥梁识别结论仍需要本地 ISAC 数据采集、标注和独立测试。",
+            "- 真实天气/桥梁形变结论仍需要本地 ISAC 数据采集、标注和独立测试。",
         ]
     )
     result.summary_report.write_text("\n".join(lines), encoding="utf-8")

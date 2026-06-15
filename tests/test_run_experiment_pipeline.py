@@ -20,8 +20,8 @@ class RunExperimentPipelineTest(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
             dataset_dir = root / "dataset"
-            make_session(dataset_dir, "bridge_present_001", "true", [0.9, 0.8])
-            make_session(dataset_dir, "bridge_absent_001", "false", [0.1, 0.2])
+            make_session(dataset_dir, "bridge_normal_001", "normal", [0.05, 0.08])
+            make_session(dataset_dir, "bridge_anomaly_001", "deformation_anomaly", [0.7, 0.8])
 
             result = run_experiment_pipeline(
                 dataset_dir=dataset_dir,
@@ -70,15 +70,20 @@ class RunExperimentPipelineTest(unittest.TestCase):
             self.assertIn("训练已跳过", summary)
 
 
-def make_session(dataset_dir: Path, session_name: str, bridge_present: str, values: list[float]) -> None:
+def make_session(dataset_dir: Path, session_name: str, bridge_deformation_label: str, values: list[float]) -> None:
     session_dir = dataset_dir / "sessions" / session_name
     frames_dir = session_dir / "frames"
     frames_dir.mkdir(parents=True)
+    known = bridge_deformation_label != "unknown"
     labels = {
-        "weather_label": "clear" if bridge_present != "unknown" else "unknown",
+        "weather_label": "clear" if known else "unknown",
         "weather_source": "synthetic",
-        "bridge_present": bridge_present,
-        "scene_type": "bridge" if bridge_present == "true" else "road",
+        "bridge_present": "true" if known else "unknown",
+        "bridge_deformation_label": bridge_deformation_label,
+        "deformation_reference": "baseline" if bridge_deformation_label == "normal" else "changed",
+        "displacement_mm": 0.0 if bridge_deformation_label == "normal" else 12.0,
+        "vibration_label": "stable" if bridge_deformation_label == "normal" else "abnormal",
+        "scene_type": "bridge" if known else "unknown",
         "site": "unit_test",
     }
     (session_dir / "labels.json").write_text(
@@ -105,10 +110,11 @@ def make_session(dataset_dir: Path, session_name: str, bridge_present: str, valu
                 "metadata": {},
                 "result": {
                     "features": {
-                        "low_doppler_energy_fraction": value,
-                        "target_cluster_count": 2.0 if bridge_present == "true" else 0.0,
-                        "dynamic_range_db": 30.0 if bridge_present == "true" else 5.0,
-                        "high_power_density": value,
+                        "phase_delta_mean_abs_rad": value,
+                        "range_profile_change": value / 2.0,
+                        "micro_doppler_energy": value / 3.0,
+                        "mean_power_db_rolling_std": value,
+                        "low_doppler_energy_rolling_std": value / 10.0,
                     }
                 },
             }

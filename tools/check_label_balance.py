@@ -46,7 +46,12 @@ def check_label_balance(
     counts: dict[str, CountItem] = {}
     ignored = 0
     for session in summary.sessions:
-        label = training_label(task, session.weather_label, session.bridge_present)
+        label = training_label(
+            task,
+            session.weather_label,
+            session.bridge_present,
+            session.bridge_deformation_label,
+        )
         if label is None:
             ignored += 1
             continue
@@ -76,7 +81,12 @@ def check_label_balance(
     )
 
 
-def training_label(task: str, weather_label: str, bridge_present: str) -> str | None:
+def training_label(
+    task: str,
+    weather_label: str,
+    bridge_present: str,
+    bridge_deformation_label: str = "unknown",
+) -> str | None:
     if task == "weather":
         label = (weather_label or "unknown").strip()
         if label == "unknown":
@@ -85,11 +95,9 @@ def training_label(task: str, weather_label: str, bridge_present: str) -> str | 
             return "precipitation_or_clutter"
         return label
     if task == "bridge":
-        value = (bridge_present or "unknown").strip().lower()
-        if value == "true":
-            return "bridge_present"
-        if value == "false":
-            return "bridge_absent"
+        label = (bridge_deformation_label or "unknown").strip()
+        if label in {"normal", "possible_deformation", "deformation_anomaly"}:
+            return label
         return None
     raise ValueError(f"Unsupported task: {task}")
 

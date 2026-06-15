@@ -73,11 +73,9 @@ def label_for_task(row: dict[str, str], task: str) -> str:
         if label in {"light_rain", "heavy_rain", "snow_or_sleet"}:
             return "precipitation_or_clutter"
         return label
-    bridge = (row.get("bridge_present") or "unknown").strip().lower()
-    if bridge == "true":
-        return "bridge_present"
-    if bridge == "false":
-        return "bridge_absent"
+    deformation = (row.get("bridge_deformation_label") or "unknown").strip()
+    if deformation in {"normal", "possible_deformation", "deformation_anomaly"}:
+        return deformation
     return "unknown"
 
 

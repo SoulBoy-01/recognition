@@ -9,7 +9,7 @@ venv/
 datasets/
 
 # 训练好的模型文件
-models/
+/models/
 
 # 生成的报告
 reports/

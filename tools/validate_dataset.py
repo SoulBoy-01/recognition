@@ -26,6 +26,8 @@ WEATHER_LABELS = {
 }
 WEATHER_SOURCES = {"manual", "weather_api", "weather_station", "video_note", "synthetic", "external", ""}
 BRIDGE_PRESENT_VALUES = {"unknown", "true", "false"}
+BRIDGE_DEFORMATION_LABELS = {"unknown", "normal", "possible_deformation", "deformation_anomaly"}
+VIBRATION_LABELS = {"unknown", "stable", "abnormal"}
 SCENE_TYPES = {
     "bridge",
     "road",
@@ -39,6 +41,7 @@ REQUIRED_LABEL_FIELDS = [
     "weather_label",
     "weather_source",
     "bridge_present",
+    "bridge_deformation_label",
     "scene_type",
     "site",
 ]
@@ -58,13 +61,14 @@ class SessionValidationResult:
     frame_count: int = 0
     weather_label: str = "unknown"
     bridge_present: str = "unknown"
+    bridge_deformation_label: str = "unknown"
     scene_type: str = "unknown"
     errors: list[str] = field(default_factory=list)
     warnings: list[str] = field(default_factory=list)
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Validate ISAC weather/bridge recognition dataset sessions.")
+    parser = argparse.ArgumentParser(description="Validate ISAC weather and bridge-deformation dataset sessions.")
     parser.add_argument("--session-dir", type=Path, default=None)
     parser.add_argument("--dataset-dir", type=Path, default=None)
     parser.add_argument("--output", type=Path, default=None, help="Optional Markdown report path.")
@@ -123,6 +127,8 @@ def validate_session(session_dir: str | Path, check_npz: bool = True) -> Session
     weather_label = str(labels.get("weather_label", "unknown") or "unknown")
     weather_source = str(labels.get("weather_source", "") or "")
     bridge_present = str(labels.get("bridge_present", "unknown") or "unknown").lower()
+    bridge_deformation_label = str(labels.get("bridge_deformation_label", "unknown") or "unknown")
+    vibration_label = str(labels.get("vibration_label", "unknown") or "unknown")
     scene_type = str(labels.get("scene_type", "unknown") or "unknown")
 
     if weather_label not in WEATHER_LABELS:
@@ -131,6 +137,28 @@ def validate_session(session_dir: str | Path, check_npz: bool = True) -> Session
         errors.append(f"invalid weather_source: {weather_source}")
     if bridge_present not in BRIDGE_PRESENT_VALUES:
         errors.append(f"invalid bridge_present: {bridge_present}")
+    if bridge_deformation_label not in BRIDGE_DEFORMATION_LABELS:
+        errors.append(f"invalid bridge_deformation_label: {bridge_deformation_label}")
+    if (
+        bridge_deformation_label in {"normal", "possible_deformation", "deformation_anomaly"}
+        and bridge_present != "true"
+    ):
+        warnings.append(
+            "bridge_deformation_label is set but bridge_present is not true; "
+            "deformation labels should normally describe a monitored bridge scene"
+        )
+    if vibration_label not in VIBRATION_LABELS:
+        errors.append(f"invalid vibration_label: {vibration_label}")
+    deformation_reference = str(labels.get("deformation_reference", "unknown") or "unknown")
+    if bridge_deformation_label == "deformation_anomaly" and deformation_reference == "unknown":
+        warnings.append(
+            "deformation_anomaly has no deformation_reference; record how the anomaly label was obtained"
+        )
+    if labels.get("displacement_mm") is not None:
+        try:
+            float(labels.get("displacement_mm"))
+        except (TypeError, ValueError):
+            errors.append(f"invalid displacement_mm: {labels.get('displacement_mm')!r}")
     if scene_type not in SCENE_TYPES:
         errors.append(f"invalid scene_type: {scene_type}")
     if not str(labels.get("site", "")).strip():
@@ -167,6 +195,7 @@ def validate_session(session_dir: str | Path, check_npz: bool = True) -> Session
         frame_count=len(manifest_rows),
         weather_label=weather_label,
         bridge_present=bridge_present,
+        bridge_deformation_label=bridge_deformation_label,
         scene_type=scene_type,
         errors=errors,
         warnings=warnings,
@@ -217,14 +246,14 @@ def write_report(path: Path, results: list[SessionValidationResult]) -> None:
         "",
         "## Session 明细",
         "",
-        "| session | 状态 | frames | weather_label | bridge_present | scene_type | errors | warnings |",
-        "| --- | --- | ---: | --- | --- | --- | ---: | ---: |",
+        "| session | 状态 | frames | weather_label | bridge_present | bridge_deformation_label | scene_type | errors | warnings |",
+        "| --- | --- | ---: | --- | --- | --- | --- | ---: | ---: |",
     ]
     for result in results:
         status = "pass" if result.ok else "fail"
         lines.append(
             f"| {result.session_dir.name} | {status} | {result.frame_count} | "
-            f"{result.weather_label} | {result.bridge_present} | {result.scene_type} | "
+            f"{result.weather_label} | {result.bridge_present} | {result.bridge_deformation_label} | {result.scene_type} | "
             f"{len(result.errors)} | {len(result.warnings)} |"
         )
     for result in results:

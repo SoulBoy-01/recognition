@@ -21,7 +21,12 @@ def load_jsonl(path: Path) -> list[dict[str, Any]]:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Evaluate or summarize recognition JSONL output.")
     parser.add_argument("--predictions", type=Path, required=True)
-    parser.add_argument("--labels", type=Path, default=None, help="Optional labels JSON with weather_label / bridge_present.")
+    parser.add_argument(
+        "--labels",
+        type=Path,
+        default=None,
+        help="Optional labels JSON with weather_label / bridge_deformation_label.",
+    )
     args = parser.parse_args()
 
     rows = load_jsonl(args.predictions)
@@ -52,14 +57,16 @@ def main() -> int:
                 for row in rows
             )
             print(f"Weather accuracy against session label {expected_weather!r}: {hits / len(rows):.3f}")
-        expected_bridge = labels.get("bridge_present")
-        if expected_bridge in {"true", "false"}:
-            expected_present = expected_bridge == "true"
-            hits = 0
-            for row in rows:
-                details = row.get("predictions", {}).get("bridge", {}).get("details", {})
-                hits += bool(details.get("present", False)) == expected_present
-            print(f"Bridge present accuracy against session label {expected_bridge!r}: {hits / len(rows):.3f}")
+        expected_bridge = labels.get("bridge_deformation_label")
+        if expected_bridge in {"normal", "possible_deformation", "deformation_anomaly"}:
+            hits = sum(
+                row.get("predictions", {}).get("bridge", {}).get("label") == expected_bridge
+                for row in rows
+            )
+            print(
+                "Bridge deformation label accuracy against session label "
+                f"{expected_bridge!r}: {hits / len(rows):.3f}"
+            )
     return 0
 
 

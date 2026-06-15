@@ -28,7 +28,16 @@ def parse_args() -> argparse.Namespace:
 def row_to_features(row: dict[str, str]) -> dict[str, float]:
     features: dict[str, float] = {}
     for name, raw in row.items():
-        if name in {"weather_label", "weather_source", "bridge_present", "scene_type", "site"}:
+        if name in {
+            "weather_label",
+            "weather_source",
+            "bridge_present",
+            "bridge_deformation_label",
+            "deformation_reference",
+            "vibration_label",
+            "scene_type",
+            "site",
+        }:
             continue
         try:
             value = float(raw)

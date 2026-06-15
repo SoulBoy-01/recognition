@@ -48,7 +48,7 @@ OpenISAC 主系统
   -> recognition 监听 sensing UDP
   -> 解码帧
   -> 提取特征
-  -> 输出天气识别与桥梁识别结果
+  -> 输出天气识别与桥梁形变/振动异常感知结果
 ```
 
 `recognition` 依赖 OpenISAC 中的：
@@ -416,10 +416,16 @@ reports/recognition_smoke.jsonl
 - `predictions.weather`
 - `predictions.bridge`
 
-当前默认识别器是启发式 baseline，`model_type` 通常是：
+当前默认识别器是启发式 baseline。天气任务的 `model_type` 通常是：
 
 ```text
 heuristic_baseline
+```
+
+桥梁形变任务的 `model_type` 通常是：
+
+```text
+heuristic_deformation_baseline
 ```
 
 如果加载了训练模型，`model_type` 会类似：
@@ -598,7 +604,7 @@ wc -l reports/smoke_clear_siteA_features.csv
 真实训练至少需要：
 
 - 天气任务：至少两个天气类别
-- 桥梁任务：至少 `bridge_present=true` 和 `bridge_present=false`
+- 桥梁形变任务：至少 `normal` 和 `deformation_anomaly` 两类有效 `bridge_deformation_label`
 - 每类多个 session
 - 最好保留独立测试场景
 

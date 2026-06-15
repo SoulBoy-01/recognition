@@ -21,7 +21,7 @@ from openisac_recognition.types import RecognitionResult  # noqa: E402
 
 
 def parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Run OpenISAC weather/bridge recognition sidecar.")
+    parser = argparse.ArgumentParser(description="Run OpenISAC weather and bridge-deformation sidecar.")
     parser.add_argument("--config", type=Path, default=None)
     parser.add_argument("--mode", choices=["mono", "bi"], default=None)
     parser.add_argument("--sensing-port", type=int, default=None)

@@ -50,11 +50,9 @@ def load_feature_rows(path: Path) -> list[dict[str, str]]:
 def target_label(row: dict[str, str], task: str) -> str:
     if task == "weather":
         return normalize_label("weather", (row.get("weather_label") or "unknown").strip())
-    bridge = (row.get("bridge_present") or "unknown").strip().lower()
-    if bridge == "true":
-        return "bridge_like_static_structure"
-    if bridge == "false":
-        return "no_bridge_evidence"
+    deformation = (row.get("bridge_deformation_label") or "unknown").strip()
+    if deformation in {"normal", "possible_deformation", "deformation_anomaly"}:
+        return deformation
     return "unknown"
 
 
@@ -62,10 +60,8 @@ def normalize_label(task: str, label: str) -> str:
     if task == "weather" and label in {"light_rain", "heavy_rain", "snow_or_sleet"}:
         return "precipitation_or_clutter"
     if task == "bridge":
-        if label == "bridge_present":
-            return "bridge_like_static_structure"
-        if label == "bridge_absent":
-            return "no_bridge_evidence"
+        if label in {"normal", "possible_deformation", "deformation_anomaly"}:
+            return label
     return label or "unknown"
 
 
