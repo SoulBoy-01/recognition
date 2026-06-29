@@ -1,292 +1,165 @@
-# ISAC Recognition Sidecar
+# ISAC Weather Recognition Sidecar
 
-This directory contains a sidecar recognition layer for ISAC sensing output.
-It does not modify the real-time C++ transmitter or receiver path.
+本目录是 ISAC/OpenISAC 感知输出的天气识别旁路模块。它不修改 OpenISAC 的实时通信与感知主链路，而是监听已有 sensing UDP 数据流，解析 sensing frame，提取 Range-Doppler/统计特征，并为天气环境识别提供数据采集、特征导出、基线分析和传统机器学习模型接入能力。
 
-The sidecar listens to the existing sensing UDP stream, decodes the same packet
-format used by the OpenISAC viewers, extracts frame-level features, and runs
-baseline recognizers for:
+当前分支为 `weather_recognition`，只聚焦天气识别。桥梁形变识别应放在独立分支中推进，`isac_agent` 学术创新方向也不接入本分支的工程链路。
 
-- weather state recognition
-- bridge scene / static-structure recognition
+## 1. 两台主机分工
 
-## OpenISAC Root
-
-If this directory is next to the original OpenISAC repository, set:
-
-```powershell
-$env:OPENISAC_ROOT='D:\isac\OpenISAC'
-```
-
-The sidecar also auto-detects the common layout:
+本地 Windows 开发主机：
 
 ```text
-D:\isac\OpenISAC
-D:\isac\recognition
+D:\isac\worktrees\weather
 ```
 
-## Quick Self Check
+负责代码修改、文档维护、测试、Git 提交和报告整理。
 
-From this recognition directory:
+Ubuntu 24.04 USRP 主机：
+
+```text
+/home/user/OpenISAC
+/home/user/recognition
+```
+
+负责运行 OpenISAC、连接 USRP、输出 sensing UDP、运行识别 sidecar、采集真实数据和导出特征。远端运行前必须设置：
+
+```bash
+export OPENISAC_ROOT=/home/user/OpenISAC
+```
+
+如果远端 `/home/user/recognition` 是从 Windows worktree 直接拷贝过去的，`.git` 可能不可用。远端只作为硬件运行与数据采集环境，正式代码修改和 Git 管理仍在本地 Windows worktree 完成。
+
+## 2. 当前阶段目标
+
+当前目标不是证明天气识别准确率，而是打通真实硬件数据闭环：
+
+```text
+OpenISAC sensing UDP
+  -> recognition 接收与协议解析
+  -> frame 保存为数据集
+  -> labels.json 记录天气与环境元数据
+  -> validate_dataset 校验
+  -> export_features 导出 features.csv
+  -> analyze_weather_feature_baseline 做特征基线分析
+  -> 后续训练 classical model
+```
+
+第一阶段建议只做：
+
+```text
+clear / precipitation_or_clutter / unknown
+```
+
+不要直接从少量 office clear 数据训练并宣称天气识别精度。
+
+## 3. 快速自检
+
+Windows 本地开发环境：
 
 ```powershell
-cd D:\isac\recognition
+cd D:\isac\worktrees\weather
+$env:OPENISAC_ROOT='D:\isac\OpenISAC'
 python tools\self_check.py
 ```
 
-The self check builds synthetic OpenISAC sensing packets, decodes them through
-the sidecar protocol adapter, runs both recognizers, and writes temporary JSON
-and dataset artifacts.
+Ubuntu USRP 主机：
 
-## Live Sidecar
-
-```powershell
-cd D:\isac\recognition
-$env:OPENISAC_ROOT='D:\isac\OpenISAC'
-python tools\run_recognition_service.py `
-  --mode mono `
-  --sensing-port 8888 `
-  --control-port 9999 `
-  --output-json reports\recognition_latest.json
+```bash
+cd /home/user/recognition
+source .venv/bin/activate
+export OPENISAC_ROOT=/home/user/OpenISAC
+python tools/self_check.py
 ```
 
-The default implementation is intentionally conservative: it uses deterministic
-features and simple heuristics so it can run without training data. Once real
-weather and bridge datasets are recorded, the same feature interface can be
-backed by trained classical or deep models.
+自检只证明协议解析、特征提取、基础输出和数据录制代码可运行，不证明 USRP 已经输出真实 sensing UDP，也不证明天气分类准确。
 
-## Classical Model Inference
+## 4. 远端 smoke test
 
-默认实时服务使用启发式 baseline，输出中的 `model_type` 为
-`heuristic_baseline`。当你已经训练出 `.joblib` 模型后，可以在不改源码的
-情况下切换到传统机器学习模型。
+确认 OpenISAC 已经运行并输出 sensing UDP 后，在 USRP 主机执行：
 
-离线预测 `features.csv`：
+```bash
+cd /home/user/recognition
+source .venv/bin/activate
+export OPENISAC_ROOT=/home/user/OpenISAC
+mkdir -p reports
 
-```powershell
-cd D:\isac\recognition
-python tools\predict_with_model.py `
-  --features reports\synthetic_features.csv `
-  --model models\artifacts\weather_rf.joblib `
-  --output reports\weather_rf_predictions.jsonl
+python tools/run_recognition_service.py \
+  --config configs/weather.yaml \
+  --mode mono \
+  --sensing-port 8888 \
+  --control-port 9999 \
+  --max-frames 10 \
+  --output-json reports/weather_latest.json \
+  --output-jsonl reports/weather_smoke.jsonl \
+  --print-every 1
 ```
 
-对比启发式 baseline 和训练模型：
+成功标准：
 
-```powershell
-cd D:\isac\recognition
-python tools\compare_baseline_model.py `
-  --task weather `
-  --features reports\synthetic_features.csv `
-  --model models\artifacts\weather_rf.joblib `
-  --output reports\weather_baseline_vs_rf.md
-
-python tools\compare_baseline_model.py `
-  --task bridge `
-  --features reports\synthetic_features.csv `
-  --model models\artifacts\bridge_rf.joblib `
-  --output reports\bridge_baseline_vs_rf.md
+```bash
+test -f reports/weather_latest.json && echo latest_exists
+test -f reports/weather_smoke.jsonl && echo jsonl_exists
+wc -l reports/weather_smoke.jsonl
 ```
 
-## Experiment Pipeline
+## 5. 录制一个室内 office clear 基线
 
-可以用一条命令完成数据校验、特征导出、传统模型训练、评估、baseline 对比和
-summary 汇总：
+当前办公室晴天数据应定位为 `indoor_office_clear_baseline`，它只能说明工程链路可用，不能代表标准室外晴天样本。
 
-```powershell
-cd D:\isac\recognition
-
-python tools\run_experiment_pipeline.py `
-  --dataset-dir datasets\weather_bridge_synthetic `
-  --task bridge `
-  --experiment-name synthetic_bridge_rf `
-  --model random_forest `
-  --output-root reports\experiments `
-  --overwrite
+```bash
+python tools/record_sensing_dataset.py \
+  --config configs/weather.yaml \
+  --output-dir datasets/weather_real/sessions/weather_clear_indoor_office_siteA_001 \
+  --weather-label clear \
+  --weather-source manual \
+  --bridge-present unknown \
+  --scene-type office \
+  --environment-type indoor \
+  --room-type office \
+  --weather-exposure indoor_only \
+  --computer-density high \
+  --people-motion unknown \
+  --site siteA \
+  --operator-note "Office indoor clear baseline; many computers and monitors; signal path does not directly pass through outdoor weather." \
+  --mode mono \
+  --sensing-port 8888 \
+  --control-port 9999 \
+  --max-frames 512
 ```
 
-输出目录：
+## 6. 校验、导出和基线分析
 
-```text
-reports/experiments/synthetic_bridge_rf/
-  validation.md
-  features.csv
-  model.joblib
-  train_report.md
-  eval_report.md
-  baseline_vs_model.md
-  summary.md
+```bash
+python tools/validate_dataset.py \
+  --dataset-dir datasets/weather_real \
+  --output reports/weather_real_validation.md
+
+python tools/export_features.py \
+  --dataset-dir datasets/weather_real \
+  --output reports/weather_real_features.csv
+
+python tools/analyze_weather_feature_baseline.py \
+  --features reports/weather_real_features.csv \
+  --group-by session,weather_label,environment_type,weather_exposure \
+  --output-md reports/weather_feature_baseline_summary.md \
+  --output-csv reports/weather_feature_baseline_summary.csv
 ```
 
-详细说明见 `docs\experiment_pipeline_usage_zh.md`。
+## 7. 关键文档
 
-实时服务加载模型：
+- `docs/weather_usrp_agent_handoff_zh.md`：给远端 Ubuntu agent 的逐步执行手册。
+- `docs/weather_recognition_collection_plan_zh.md`：天气数据采集与阶段路线。
+- `docs/weather_dataset_metadata_schema_zh.md`：天气数据集元数据字段和取值规范。
+- `docs/dataset_schema_zh.md`：数据集目录、labels、manifest、features 结构说明。
 
-```powershell
-cd D:\isac\recognition
-$env:OPENISAC_ROOT='D:\isac\OpenISAC'
-python tools\run_recognition_service.py `
-  --mode mono `
-  --sensing-port 8888 `
-  --control-port 9999 `
-  --weather-model models\artifacts\weather_rf.joblib `
-  --bridge-model models\artifacts\bridge_rf.joblib `
-  --output-json reports\recognition_latest.json
-```
+## 8. 当前代码能力
 
-也可以在 `configs\recognition_default.yaml` 中为 `weather` 或 `bridge`
-设置 `model_type: classical` 和 `artifact: "<模型路径>"`。注意：当前仓库里的
-合成数据和基于合成数据训练出的模型只用于验证工程链路，不能作为真实准确率。
+- 支持从 OpenISAC sensing UDP 接收真实 frame。
+- 支持天气数据 session 录制。
+- 支持天气/环境元数据写入 `labels.json`。
+- 支持数据集结构校验。
+- 支持导出带元数据的 `features.csv`。
+- 支持按 session、天气标签、环境类型和天气暴露方式做特征基线统计。
+- 支持传统机器学习模型 artifact 的离线预测和实时服务接入。
 
-## Record A Labeled Session
-
-```powershell
-cd D:\isac\recognition
-$env:OPENISAC_ROOT='D:\isac\OpenISAC'
-python tools\record_sensing_dataset.py `
-  --output-dir datasets\weather_bridge\sessions\weather_clear_siteA_001 `
-  --weather-label clear `
-  --weather-source manual `
-  --bridge-present false `
-  --scene-type road `
-  --site siteA `
-  --max-frames 256
-```
-
-## Export Features
-
-Export one session:
-
-```powershell
-cd D:\isac\recognition
-python tools\export_features.py `
-  --session-dir datasets\weather_bridge\sessions\weather_clear_siteA_001 `
-  --output reports\features.csv
-```
-
-Export all sessions under a dataset root:
-
-```powershell
-python tools\export_features.py `
-  --dataset-dir datasets\weather_bridge `
-  --output reports\features.csv
-```
-
-See `docs/dataset_schema_zh.md` for the recommended dataset format.
-
-## Validate A Dataset
-
-采集后建议立即校验 session 或整个数据集：
-
-```powershell
-cd D:\isac\recognition
-python tools\validate_dataset.py `
-  --dataset-dir datasets\weather_bridge_synthetic `
-  --output reports\synthetic_dataset_validation.md
-```
-
-真实数据采集前请先阅读：
-
-- `docs\real_data_collection_guide_zh.md`
-- `configs\labels_template.json`
-
-采集或生成数据后，可以统计标签分布并检查训练条件：
-
-```powershell
-python tools\summarize_dataset_labels.py `
-  --dataset-dir datasets\weather_bridge_synthetic `
-  --output reports\synthetic_label_summary.md
-
-python tools\check_label_balance.py `
-  --dataset-dir datasets\weather_bridge_synthetic `
-  --task bridge `
-  --min-classes 2 `
-  --min-sessions-per-class 1 `
-  --min-frames-per-class 32 `
-  --output reports\synthetic_bridge_label_balance.md
-```
-
-无硬件阶段的完成度判断见 `docs\no_hardware_readiness_checklist_zh.md`。
-
-## Public Dataset Pre-study
-
-公开数据集可以用于方法预研和文献支撑，但不能替代本地 ISAC 真实采集数据。
-
-请先阅读：
-
-- `docs\public_dataset_survey_zh.md`
-- `docs\external_dataset_adapter_design_zh.md`
-- `docs\external_matrix_adapter_usage_zh.md`
-- `datasets\external\README.md`
-
-当前建议优先级：
-
-1. `K-Radar`：天气/恶劣天气 4D radar 预研。
-2. `CARRADA`：Range-Doppler / Range-Angle-Doppler 适配试点。
-3. `RADIATE`：恶劣天气 radar perception 背景。
-4. `GLH-Bridge`：桥梁检测背景，不直接进入当前 radar pipeline。
-
-CARRADA 小样本适配命令：
-
-```powershell
-python tools\external_adapters\convert_carrada_sample.py `
-  --carrada-root datasets\external\carrada\raw_sample `
-  --matrix-dir datasets\external\carrada\raw_sample\range_doppler_numpy `
-  --output-dir datasets\external\carrada\converted `
-  --session-name carrada_rd_sample_001 `
-  --view range_doppler `
-  --max-frames 2 `
-  --overwrite
-```
-
-K-Radar 小样本适配命令：
-
-```powershell
-python tools\external_adapters\convert_k_radar_sample.py `
-  --k-radar-root datasets\external\k_radar\raw_sample `
-  --matrix-dir datasets\external\k_radar\raw_sample\radar_tensor `
-  --output-dir datasets\external\k_radar\converted `
-  --session-name k_radar_fog_sample_001 `
-  --view range_doppler `
-  --weather-label fog `
-  --max-frames 2 `
-  --overwrite
-```
-
-## Offline Synthetic Pipeline
-
-Synthetic data is only for validating the engineering pipeline. Do not report
-synthetic accuracy as real weather or bridge recognition performance.
-
-```powershell
-cd D:\isac\recognition
-python -m pip install -r requirements.txt
-
-python tools\generate_synthetic_dataset.py `
-  --output-dir datasets\weather_bridge_synthetic `
-  --frames-per-session 64 `
-  --overwrite
-
-python tools\export_features.py `
-  --dataset-dir datasets\weather_bridge_synthetic `
-  --output reports\synthetic_features.csv
-
-python tools\train_classical_model.py `
-  --features reports\synthetic_features.csv `
-  --task weather `
-  --model random_forest `
-  --output models\artifacts\weather_rf.joblib `
-  --report reports\weather_rf_train_report.md
-
-python tools\train_classical_model.py `
-  --features reports\synthetic_features.csv `
-  --task bridge `
-  --model random_forest `
-  --output models\artifacts\bridge_rf.joblib `
-  --report reports\bridge_rf_train_report.md
-
-python tools\evaluate_model.py `
-  --features reports\synthetic_features.csv `
-  --model models\artifacts\weather_rf.joblib `
-  --output reports\weather_rf_eval.md
-```
+当前 `heuristic_baseline` 只是工程基线，不是可靠天气模型。后续应在真实 `outdoor_clear` 与 `outdoor_precipitation_or_clutter` 数据积累后，再训练 logistic regression、random forest 或 SVM。

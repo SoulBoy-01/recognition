@@ -24,7 +24,19 @@ WEATHER_LABELS = {
     "snow_or_sleet",
     "precipitation_or_clutter",
 }
-WEATHER_SOURCES = {"manual", "weather_api", "weather_station", "video_note", "synthetic", "external", ""}
+WEATHER_SOURCES = {
+    "manual",
+    "weather_api",
+    "weather_station",
+    "video",
+    "video_note",
+    "real_weather",
+    "manual_simulated",
+    "synthetic",
+    "external",
+    "unknown",
+    "",
+}
 BRIDGE_PRESENT_VALUES = {"unknown", "true", "false"}
 SCENE_TYPES = {
     "bridge",
@@ -33,8 +45,21 @@ SCENE_TYPES = {
     "guardrail",
     "parked_vehicle",
     "open_area",
+    "office",
+    "corridor",
+    "lab",
+    "roadside",
+    "bridge_site",
     "unknown",
 }
+ENVIRONMENT_TYPES = {"indoor", "outdoor", "semi_outdoor", "unknown", ""}
+ROOM_TYPES = {"office", "corridor", "lab", "open_area", "roadside", "bridge_site", "unknown", ""}
+WEATHER_EXPOSURES = {"indoor_only", "direct_outdoor", "through_window", "unknown", ""}
+PEOPLE_MOTION_VALUES = {"none", "occasional", "frequent", "unknown", ""}
+COMPUTER_DENSITIES = {"low", "medium", "high", "unknown", ""}
+WINDOW_STATES = {"open", "closed", "none", "unknown", ""}
+COLLECTION_GOALS = {"weather", "bridge", "link_smoke", "unknown", ""}
+SESSION_QUALITIES = {"usable", "questionable", "bad", "unknown", ""}
 REQUIRED_LABEL_FIELDS = [
     "weather_label",
     "weather_source",
@@ -133,8 +158,27 @@ def validate_session(session_dir: str | Path, check_npz: bool = True) -> Session
         errors.append(f"invalid bridge_present: {bridge_present}")
     if scene_type not in SCENE_TYPES:
         errors.append(f"invalid scene_type: {scene_type}")
+    validate_optional_choice(labels, "environment_type", ENVIRONMENT_TYPES, errors)
+    validate_optional_choice(labels, "room_type", ROOM_TYPES, errors)
+    validate_optional_choice(labels, "weather_exposure", WEATHER_EXPOSURES, errors)
+    validate_optional_choice(labels, "people_motion", PEOPLE_MOTION_VALUES, errors)
+    validate_optional_choice(labels, "computer_density", COMPUTER_DENSITIES, errors)
+    validate_optional_choice(labels, "window_state", WINDOW_STATES, errors)
+    validate_optional_choice(labels, "collection_goal", COLLECTION_GOALS, errors)
+    validate_optional_choice(labels, "session_quality", SESSION_QUALITIES, errors)
+    validate_optional_number(labels, "tx_rx_distance_m", errors)
+    validate_optional_number(labels, "antenna_height_m", errors)
     if not str(labels.get("site", "")).strip():
         warnings.append("site is empty; real-data sessions should use a stable site id")
+    for field_name in [
+        "environment_type",
+        "weather_exposure",
+        "room_type",
+        "people_motion",
+        "computer_density",
+    ]:
+        if field_name not in labels:
+            warnings.append(f"labels.json missing recommended metadata field: {field_name}")
 
     if not manifest_rows:
         errors.append("manifest.jsonl has no frame rows")
@@ -171,6 +215,35 @@ def validate_session(session_dir: str | Path, check_npz: bool = True) -> Session
         errors=errors,
         warnings=warnings,
     )
+
+
+def validate_optional_choice(
+    labels: dict[str, Any],
+    field_name: str,
+    allowed_values: set[str],
+    errors: list[str],
+) -> None:
+    if field_name not in labels:
+        return
+    value = str(labels.get(field_name, "") or "")
+    if value not in allowed_values:
+        errors.append(f"invalid {field_name}: {value}")
+
+
+def validate_optional_number(
+    labels: dict[str, Any],
+    field_name: str,
+    errors: list[str],
+) -> None:
+    if field_name not in labels or labels[field_name] is None:
+        return
+    try:
+        value = float(labels[field_name])
+    except (TypeError, ValueError):
+        errors.append(f"invalid {field_name}: {labels[field_name]!r}")
+        return
+    if not np.isfinite(value):
+        errors.append(f"invalid {field_name}: {labels[field_name]!r}")
 
 
 def validate_npz(path: Path, row_index: int, errors: list[str]) -> None:
